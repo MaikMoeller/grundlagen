@@ -1,0 +1,190 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { LISTE, listeLesen } from "./liste.ts";
+import type { Projekt } from "./typen.ts";
+import { abhaengigkeiten } from "./uebernahme.ts";
+
+export type Paket = { name: string; version: string; lizenz: string };
+
+/** Frei nutzbar in geschlossenen Projekten; MPL-2.0 gilt nur für die eigenen Dateien der Bibliothek */
+const FREI = new Set([
+  "MIT",
+  "MIT-0",
+  "ISC",
+  "0BSD",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Apache-2.0",
+  "BlueOak-1.0.0",
+  "CC0-1.0",
+  "CC-BY-3.0",
+  "CC-BY-4.0",
+  "MPL-2.0",
+  "OFL-1.1",
+  "Python-2.0",
+  "Unlicense",
+  "Zlib",
+]);
+
+/** Gemischte Ausdrücke aus AND und OR gelten als unklar und brauchen eine Ausnahme */
+export const lizenzFrei = (ausdruck: string): boolean => {
+  const teile = ausdruck.replace(/[()]/g, " ").trim().split(/\s+/);
+  const namen = teile.filter((teil) => teil !== "AND" && teil !== "OR");
+  const und = teile.includes("AND");
+  const oder = teile.includes("OR");
+  if (und && oder) return false;
+  return oder ? namen.some((name) => FREI.has(name)) : namen.every((name) => FREI.has(name));
+};
+
+const lizenzAus = (inhalt: Record<string, unknown>): string => {
+  const wert = inhalt.license ?? inhalt.licenses;
+  if (typeof wert === "string") return wert;
+  const liste = (Array.isArray(wert) ? wert : [wert]) as ({ type?: string } | undefined)[];
+  return liste.map((eintrag) => eintrag?.type ?? "unbekannt").join(" AND ");
+};
+
+const paketLesen = (ordner: string): Paket[] => {
+  const pfad = join(ordner, "package.json");
+  if (!existsSync(pfad)) return [];
+  const inhalt = JSON.parse(readFileSync(pfad, "utf8")) as Record<string, unknown>;
+  return [
+    {
+      name: String(inhalt.name ?? ordner),
+      version: String(inhalt.version ?? ""),
+      lizenz: lizenzAus(inhalt),
+    },
+  ];
+};
+
+/** Alle installierten Pakete; Verknüpfungen (eigene Pakete, Buns zweiter Weg) werden übersprungen */
+export const installiert = (modules: string): Paket[] => {
+  if (!existsSync(modules)) return [];
+  return readdirSync(modules, { withFileTypes: true })
+    .filter((eintrag) => eintrag.isDirectory() && eintrag.name !== ".bin")
+    .flatMap((eintrag) => {
+      const ordner = join(modules, eintrag.name);
+      if (eintrag.name === ".bun") {
+        return readdirSync(ordner).flatMap((name) =>
+          installiert(join(ordner, name, "node_modules")),
+        );
+      }
+      if (eintrag.name.startsWith("@")) return installiert(ordner);
+      if (eintrag.name.startsWith(".")) return [];
+      return [...paketLesen(ordner), ...installiert(join(ordner, "node_modules"))];
+    });
+};
+
+type Abhaengige = Readonly<Record<string, unknown>> & {
+  dependencies?: Readonly<Record<string, string>>;
+  devDependencies?: Readonly<Record<string, string>>;
+  peerDependencies?: Readonly<Record<string, string>>;
+  optionalPeers?: readonly string[];
+};
+type Sperre = {
+  workspaces?: Readonly<Record<string, Abhaengige>>;
+  packages?: Readonly<Record<string, readonly unknown[]>>;
+};
+type Eintrag = { schluessel: string; name: string; version: string; info: Abhaengige };
+
+/** Optionale Pakete fehlen hier, sie dürfen uninstalliert bleiben */
+const pflichtnamen = (teil: Abhaengige): readonly string[] => [
+  ...Object.keys(teil.dependencies ?? {}),
+  ...Object.keys(teil.devDependencies ?? {}),
+  ...Object.keys(teil.peerDependencies ?? {}).filter((name) => !teil.optionalPeers?.includes(name)),
+];
+
+const passt = (regel: unknown, hier: string): boolean => {
+  if (regel === undefined) return true;
+  const werte = [regel].flat().map(String);
+  return werte.some((wert) => wert.startsWith("!"))
+    ? !werte.includes(`!${hier}`)
+    : werte.includes(hier);
+};
+
+/** Pakete aus bun.lock, die auf diesem System installiert sein müssen */
+const gesperrt = (projekt: Projekt): readonly Eintrag[] => {
+  if (!projekt.dateien.includes("bun.lock")) return [];
+  const sperre = Bun.JSONC.parse(projekt.lesen("bun.lock")) as Sperre;
+  const eintraege = Object.entries(sperre.packages ?? {}).map(([pfad, eintrag]): Eintrag => {
+    const kennung = String(eintrag[0]);
+    const trenner = kennung.indexOf("@", 1);
+    const info = eintrag.find((teil) => typeof teil === "object" && teil !== null);
+    return {
+      schluessel: /(@[^/]+\/)?[^/]+$/.exec(pfad)?.[0] ?? pfad,
+      name: kennung.slice(0, trenner),
+      version: kennung.slice(trenner + 1),
+      info: (info ?? {}) as Abhaengige,
+    };
+  });
+  const noetig = new Set(Object.values(sperre.workspaces ?? {}).flatMap(pflichtnamen));
+  // Ein Set liefert beim Durchlaufen auch, was währenddessen dazukommt
+  for (const name of noetig) {
+    for (const eintrag of eintraege.filter(({ schluessel }) => schluessel === name)) {
+      for (const weiter of pflichtnamen(eintrag.info)) noetig.add(weiter);
+    }
+  }
+  return eintraege.filter(
+    ({ schluessel, version, info }) =>
+      noetig.has(schluessel) &&
+      !version.startsWith("workspace:") &&
+      passt(info.os, process.platform) &&
+      passt(info.cpu, process.arch),
+  );
+};
+
+const fehlend = (projekt: Projekt, pakete: readonly Paket[]): readonly string[] => {
+  const namen = new Set(pakete.map(({ name }) => name));
+  const genau = new Set(pakete.map(({ name, version }) => `${name}@${version}`));
+  return gesperrt(projekt)
+    .filter(({ name, version }) =>
+      // Pakete aus Git oder als Archiv nennen in bun.lock die Quelle statt der Version
+      /^\d/.test(version) ? !genau.has(`${name}@${version}`) : !namen.has(name),
+    )
+    .map(({ name, version }) => `Lizenz nicht prüfbar, ${name}@${version} ist nicht installiert`);
+};
+
+/** Eigene Pakete im Repo; ohne Angabe oder UNLICENSED sind sie in Ordnung */
+const eigene = (projekt: Projekt): readonly string[] =>
+  projekt.dateien
+    .filter((pfad) => /(^|\/)package\.json$/.test(pfad))
+    .flatMap((pfad) => {
+      const inhalt = JSON.parse(projekt.lesen(pfad)) as Record<string, unknown>;
+      if (inhalt.license === undefined && inhalt.licenses === undefined) return [];
+      const lizenz = lizenzAus(inhalt);
+      return lizenz === "UNLICENSED" || lizenzFrei(lizenz)
+        ? []
+        : [`${pfad}: Lizenz „${lizenz}“ passt nicht zu einem geschlossenen Projekt`];
+    });
+
+export const lizenzenPruefen = (projekt: Projekt, pakete: readonly Paket[]): readonly string[] => {
+  if (!projekt.dateien.includes(LISTE)) return [];
+  const liste = listeLesen(projekt.lesen(LISTE));
+  if (liste.lizenzweg !== "geschlossen") return [];
+  const genannt = abhaengigkeiten(projekt);
+  const bausteine = [...genannt].filter(
+    ([name, quelle]) =>
+      /^@(speicherstadt|firsttris)\//.test(name) ||
+      /github(\.com\/|:)(speicherstadt|firsttris)\//i.test(quelle),
+  );
+  const ausnahmen = new Set(
+    liste.zeilen
+      .filter((zeile) => zeile.stand === "abweichend")
+      .flatMap((zeile) => /^Lizenz `([^`]+)`$/.exec(zeile.vorgabe)?.[1] ?? []),
+  );
+  const unfrei = pakete.filter(
+    ({ name, lizenz }) => !lizenzFrei(lizenz) && (/\bA?GPL/i.test(lizenz) || !ausnahmen.has(name)),
+  );
+  return [
+    ...([...genannt.values()].some((quelle) => !quelle.startsWith("workspace:")) &&
+    !projekt.dateien.includes("bun.lock")
+      ? ["Lizenzen nicht prüfbar: bun.lock fehlt"]
+      : []),
+    ...fehlend(projekt, pakete),
+    ...eigene(projekt),
+    ...bausteine.map(([name]) => `${name} ist für ein geschlossenes Projekt nicht erlaubt (AGPL)`),
+    ...unfrei.map(
+      ({ name, version, lizenz }) =>
+        `${name} ${version}: Lizenz „${lizenz}“ ist für ein geschlossenes Projekt nicht freigegeben`,
+    ),
+  ];
+};

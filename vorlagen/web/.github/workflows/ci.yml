@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  # Entwürfe laufen erst, wenn sie bereit sind
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    if: ${{ !github.event.pull_request.draft }}
+    uses: MaikMoeller/grundlagen/.github/workflows/web-ci.yml@{{COMMIT}} # {{VERSION}}
+    with:
+      # Auf true stellen, sobald es Playwright-Tests gibt
+      e2e: false

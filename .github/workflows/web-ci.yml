@@ -1,0 +1,46 @@
+# Aufrufbar: CI für Bun-Projekte. Das Projekt bringt die Skripte check und, wenn gewünscht, e2e mit.
+name: Web-CI
+on:
+  workflow_call:
+    inputs:
+      e2e:
+        description: Playwright mit Chromium ausführen (Skript e2e)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      # Regeln aus checks.json: Dateigröße, Zyklen, let, Übersetzungen, Seiten
+      - run: |
+          # firsttris/workflows v1
+          bun add --dev --no-save "github:firsttris/workflows#4a91e9f4ee6be857a789f09d6a03562d9d8df134"
+          bunx checks
+      - run: bun audit
+  e2e:
+    if: inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run e2e

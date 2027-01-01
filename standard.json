@@ -1,0 +1,182 @@
+{
+  "punkte": [
+    {
+      "id": "A-01",
+      "punkt": "AGENTS.md, von CLAUDE.md eingebunden",
+      "projektart": ["web", "andere"],
+      "dateien": ["AGENTS.md", "CLAUDE.md"]
+    },
+    {
+      "id": "A-02",
+      "punkt": "README mit Zweck, Start und Lizenz",
+      "projektart": ["web", "andere"],
+      "dateien": ["README.md"]
+    },
+    {
+      "id": "A-03",
+      "punkt": "Übernahmeliste und feste Versionen in der CI geprüft",
+      "projektart": ["web", "andere"],
+      "dateien": [".github/workflows/grundlagen.yml"]
+    },
+    {
+      "id": "A-04",
+      "punkt": "Renovate mit dem Preset aus grundlagen",
+      "projektart": ["web", "andere"],
+      "dateien": [".github/renovate.json5"]
+    },
+    {
+      "id": "A-05",
+      "punkt": "docs/mitwirken.md mit Ablauf und Pull-Request-Regeln",
+      "projektart": ["web", "andere"],
+      "dateien": ["docs/mitwirken.md"]
+    },
+    {
+      "id": "A-06",
+      "punkt": "SECURITY.md mit Meldeweg",
+      "projektart": ["web", "andere"],
+      "dateien": ["SECURITY.md"]
+    },
+    {
+      "id": "A-07",
+      "punkt": "Automatische Tests in der CI",
+      "projektart": ["web", "andere"]
+    },
+    {
+      "id": "T-01",
+      "punkt": "Tailwind",
+      "projektart": ["web"],
+      "pakete": ["tailwindcss"]
+    },
+    {
+      "id": "T-02",
+      "punkt": "TanStack Query",
+      "projektart": ["web"],
+      "pakete": ["@tanstack/solid-query"]
+    },
+    {
+      "id": "T-03",
+      "punkt": "Solid mit TanStack Router",
+      "projektart": ["web"],
+      "pakete": ["solid-js", "@tanstack/solid-router"]
+    },
+    {
+      "id": "T-04",
+      "punkt": "Hono und Zod",
+      "projektart": ["web"],
+      "pakete": ["hono", "zod"]
+    },
+    {
+      "id": "T-05",
+      "punkt": "SQLite mit Drizzle",
+      "projektart": ["web"],
+      "pakete": ["drizzle-orm"]
+    },
+    {
+      "id": "T-06",
+      "punkt": "Bun und TypeScript",
+      "projektart": ["web"],
+      "pakete": ["typescript"]
+    },
+    {
+      "id": "T-07",
+      "punkt": "Texte über Paraglide",
+      "projektart": ["web"],
+      "pakete": ["@inlang/paraglide-js"]
+    },
+    {
+      "id": "T-08",
+      "punkt": "Biome",
+      "projektart": ["web"],
+      "pakete": ["@biomejs/biome"]
+    },
+    {
+      "id": "T-09",
+      "punkt": "Vitest und Playwright mit axe",
+      "projektart": ["web"],
+      "pakete": ["vitest", "@playwright/test", "@axe-core/playwright"]
+    },
+    {
+      "id": "O-01",
+      "punkt": "UI-Bauteile an einer Stelle (packages/ui)",
+      "projektart": ["web"]
+    },
+    {
+      "id": "O-02",
+      "punkt": "Schrift Geist, selbst ausgeliefert",
+      "projektart": ["web"],
+      "pakete": ["@fontsource-variable/geist"]
+    },
+    {
+      "id": "O-03",
+      "punkt": "Symbole aus lucide",
+      "projektart": ["web"],
+      "pakete": ["lucide"]
+    },
+    {
+      "id": "O-04",
+      "punkt": "DESIGN.md mit freigegebenem Entwurf",
+      "projektart": ["web"],
+      "dateien": ["DESIGN.md"]
+    },
+    {
+      "id": "O-05",
+      "punkt": "Screenshots für Handy und Desktop, hell und dunkel",
+      "projektart": ["web"]
+    },
+    {
+      "id": "B-01",
+      "punkt": "Anmeldung",
+      "projektart": ["web"],
+      "pakete": {
+        "offen": ["@speicherstadt/auth-baseline", "@speicherstadt/auth-security"],
+        "geschlossen": ["better-auth"]
+      }
+    },
+    {
+      "id": "B-02",
+      "punkt": "Zustandscheck (live und ready)",
+      "projektart": ["web"],
+      "pakete": {
+        "offen": ["@speicherstadt/operations"],
+        "geschlossen": []
+      }
+    },
+    {
+      "id": "B-03",
+      "punkt": "Backup mit getesteter Rücksicherung",
+      "projektart": ["web"]
+    },
+    {
+      "id": "B-04",
+      "punkt": "Gespeicherte Geheimnisse verschlüsselt",
+      "projektart": ["web"],
+      "pakete": {
+        "offen": ["@speicherstadt/secrets"],
+        "geschlossen": []
+      }
+    },
+    {
+      "id": "B-05",
+      "punkt": "Mailversand",
+      "projektart": ["web"],
+      "pakete": {
+        "offen": ["@speicherstadt/mail"],
+        "geschlossen": ["nodemailer"]
+      }
+    },
+    {
+      "id": "B-06",
+      "punkt": "Zugang für KI über MCP",
+      "projektart": ["web"],
+      "pakete": {
+        "offen": ["@speicherstadt/mcp"],
+        "geschlossen": ["@modelcontextprotocol/sdk"]
+      }
+    },
+    {
+      "id": "B-07",
+      "punkt": "Auslieferung als Image mit festem Digest",
+      "projektart": ["web"]
+    }
+  ]
+}

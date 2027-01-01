@@ -1,0 +1,24 @@
+// Renovate für meine Projekte: das Preset von firsttris mit fester Version, aber nichts wird ohne Okay gemergt.
+// Einbinden: extends: ["github>MaikMoeller/grundlagen//renovate/default.json5#v1.0.0"]
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    // firsttris/workflows v1
+    "github>firsttris/workflows//renovate/default.json5#4a91e9f4ee6be857a789f09d6a03562d9d8df134",
+  ],
+  lockFileMaintenance: { automerge: false },
+  packageRules: [
+    {
+      matchPackageNames: ["*"],
+      automerge: false,
+    },
+    {
+      // Eigener Pull Request, weil neue Standardpunkte eine Entscheidung brauchen
+      matchPackageNames: ["MaikMoeller/grundlagen", "MaikMoeller/grundlagen/**"],
+      groupName: "grundlagen",
+      groupSlug: "grundlagen",
+      schedule: ["at any time"],
+      dependencyDashboardApproval: false,
+    },
+  ],
+}

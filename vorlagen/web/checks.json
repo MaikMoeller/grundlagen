@@ -1,0 +1,8 @@
+{
+  "fileSize": {
+    "include": ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"],
+    "exclude": ["**/*.gen.ts"]
+  },
+  "cycles": { "modules": ["packages/*", "apps/*"] },
+  "let": { "exclude": ["**/*.test.*", "**/*.spec.*", "**/*.gen.ts", "**/node_modules/**"] }
+}

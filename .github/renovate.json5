@@ -1,0 +1,30 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    // firsttris/workflows v1
+    "github>firsttris/workflows//renovate/default.json5#4a91e9f4ee6be857a789f09d6a03562d9d8df134",
+  ],
+  automerge: false,
+  lockFileMaintenance: { automerge: false },
+  customManagers: [
+    {
+      // v1 von firsttris wandert; der Kommentar darüber nennt den Tag, Renovate erneuert den Commit
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)(default|renovate)\\.json5$/", "/^\\.github/workflows/web-ci\\.yml$/"],
+      matchStrings: ["firsttris/workflows (?<currentValue>v\\d+)\\n[^\\n]*#(?<currentDigest>[0-9a-f]{40})"],
+      depNameTemplate: "firsttris/workflows",
+      packageNameTemplate: "https://github.com/firsttris/workflows",
+      datasourceTemplate: "git-refs",
+    },
+  ],
+  packageRules: [
+    { matchPackageNames: ["*"], automerge: false },
+    {
+      // Das Preset von firsttris schaltet Updates für sich selbst ab
+      matchDepNames: ["firsttris/workflows"],
+      enabled: true,
+      groupName: "firsttris/workflows",
+      schedule: ["at any time"],
+    },
+  ],
+}
