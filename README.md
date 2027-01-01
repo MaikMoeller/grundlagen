@@ -13,6 +13,8 @@ entwickeln. Vorbild ist [firsttris/workflows](https://github.com/firsttris/workf
 | [pruefung/](pruefung) | prüft Übernahmeliste, feste Versionen, Lizenzweg und Pull Request |
 | [renovate/default.json5](renovate/default.json5) | Renovate-Preset |
 | [skills/neues-projekt/](skills/neues-projekt/SKILL.md) | startet ein Projekt aus den Vorlagen |
+| [skills/paket-pruefen/](skills/paket-pruefen/SKILL.md) | Ablauf für die Gegenprüfung eines Pakets |
+| [skills/fehler-eingrenzen/](skills/fehler-eingrenzen/SKILL.md) | Ablauf für Fehler, deren Ursache nicht offensichtlich ist |
 
 ## In einem Projekt nutzen
 

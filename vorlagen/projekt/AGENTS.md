@@ -20,4 +20,7 @@ Plan: `docs/plan.md`. Vorgaben und ihr Stand: `docs/uebernahme.md`. Ablauf: `doc
 - Erst im [Katalog](https://github.com/MaikMoeller/grundlagen/blob/{{STAND}}/katalog.md) suchen, dann bauen.
 - Bezeichner, Kommentare und Commits auf Englisch, Doku, Pull Requests und Oberfläche auf Deutsch.
 - Texte duzen und haben keine Gedankenstriche.
-- Ein Bugfix beginnt mit einem fehlschlagenden Test.
+- Ein Bugfix beginnt mit einem fehlschlagenden Test. Ist die Ursache unklar, gilt der Skill
+  [fehler-eingrenzen](https://github.com/MaikMoeller/grundlagen/blob/{{STAND}}/skills/fehler-eingrenzen/SKILL.md).
+- Die Gegenprüfung läuft nach dem Skill
+  [paket-pruefen](https://github.com/MaikMoeller/grundlagen/blob/{{STAND}}/skills/paket-pruefen/SKILL.md).
