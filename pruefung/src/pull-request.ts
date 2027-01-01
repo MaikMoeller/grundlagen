@@ -13,7 +13,9 @@ const abschnitt = (text: string, name: string): string => {
   const teil = ohneKommentare(text)
     .split(/^(?= {0,3}## )/m)
     .find((kandidat) => kandidat.split("\n")[0]?.trim() === `## ${name}`);
-  return (teil ?? "").split("\n").slice(1).join("\n").trim();
+  const inhalt = (teil ?? "").split("\n").slice(1).join("\n");
+  // Nur Leerzeilen entfernen: Die Einrückung der ersten Zeile entscheidet, ob sie Code ist
+  return inhalt.replace(/^\s*\n/, "").trimEnd();
 };
 
 /** Der ganze Name: preact nennt nicht react, hono-openapi nennt nicht hono */

@@ -421,6 +421,7 @@ describe("Befunde der dritten Gegenprüfung", () => {
         { workspaces: { packages: ["apps/*", "apps/web"], catalog: { x } } },
         { workspaces: { catalogs: { test: { x } } } },
         { catalog: { x } },
+        { catalogs: { test: { x } } },
         { overrides: { y: { x } } },
       ].map((inhalt) => versionenPruefen(projekt({ "package.json": JSON.stringify(inhalt) })));
     };
@@ -458,12 +459,16 @@ describe("Befunde der dritten Gegenprüfung", () => {
   test("Bilder im eingerückten Code und gleiche Ziele zählen nicht, 390px schon", () => {
     const mit = (bilder: string) =>
       pullRequestPruefen({
-        text: `## Geprüft\n\nja\n\n## Screenshots\n\nText\n\n${bilder}`,
+        text: `## Geprüft\n\nja\n\n## Screenshots\n\n${bilder}`,
         vonBot: false,
         geaendert: ["apps/web/src/a.tsx"],
         neuePakete: [],
       });
     expect(mit("    ![390](a.png)\n    ![1280](b.png)")).toHaveLength(1);
+    expect(mit("    ![390](a.png) ![1280](b.png)")).toHaveLength(1);
+    expect(mit("\r\n    ![390](a.png) ![1280](b.png)")).toHaveLength(1);
+    expect(mit("Text\n\n    ![390](a.png) ![1280](b.png)")).toHaveLength(1);
+    expect(mit("  ![390](a.png) ![1280](b.png)")).toEqual([]);
     expect(mit("![390](a.png) ![1280](<a.png>)")).toHaveLength(1);
     expect(mit("![390px](a.png) ![1280px](b.png)")).toEqual([]);
   });
