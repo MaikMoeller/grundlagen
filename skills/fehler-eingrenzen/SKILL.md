@@ -28,8 +28,9 @@ Gelingt das nicht, nicht auf Verdacht korrigieren. Melden, was versucht wurde un
 
 ## 3. Verkleinern
 
-Daten, Schritte und beteiligte Teile weglassen, solange der Fehler bleibt. Ging es früher, den Commit mit
-`git bisect run <Befehl>` suchen, in einem eigenen Worktree.
+Daten, Schritte und beteiligte Teile weglassen, solange der Fehler bleibt. Ging es früher, den Commit in
+einem eigenen Worktree suchen: `git bisect start <schlecht> <gut>`, dann `git bisect run <Befehl>`, am Ende
+`git bisect reset`.
 
 ## 4. Ursache belegen
 
