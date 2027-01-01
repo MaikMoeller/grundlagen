@@ -2,6 +2,9 @@ import { LISTE, listeLesen, sichtbar } from "./liste.ts";
 import type { Lizenzweg, Projekt, Punkt, Zeile } from "./typen.ts";
 
 const AUFTRAG = /^docs\/pakete\/0*(\d+)[^/]*\.md$/;
+/** Überschriften der Ebenen 1 und 2, auch eingerückt oder mit Strichen unterstrichen */
+const UEBERSCHRIFT =
+  /^(?= {0,3}#{1,2}[ \t]|(?! {0,3}[-*|>])[^\n]*\S[^\n]*\n {0,3}(?:=+|-+)[ \t]*$)/m;
 const KRITERIUM = /^[-*] (?:\[[ xX]\] )?([A-Z]-\d{2,}): *\S/gm;
 
 const datumGueltig = (text: string): boolean => {
@@ -14,8 +17,8 @@ const datumGueltig = (text: string): boolean => {
 /** IDs der Zeilen „- T-01: Kriterium“ unter „## Vorgaben“; an anderer Stelle genannte, etwa „Nicht in diesem Paket“, zählen nicht */
 export const auftragsIds = (roh: string): readonly string[] => {
   const abschnitt = sichtbar(roh)
-    .split(/^(?=#{1,2} )/m)
-    .filter((teil) => /^## Vorgaben[ \t]*$/m.test(teil.split("\n")[0] ?? ""));
+    .split(UEBERSCHRIFT)
+    .filter((teil) => /^ {0,3}##[ \t]+Vorgaben[ \t]*$/.test(teil.split("\n")[0] ?? ""));
   return abschnitt.flatMap((teil) => [...teil.matchAll(KRITERIUM)].map((fund) => fund[1] ?? ""));
 };
 

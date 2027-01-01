@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import standard from "../standard.json";
 import { installiert, lizenzenPruefen } from "./src/lizenzen.ts";
@@ -26,7 +26,7 @@ const zeilen = (text: string): string[] => text.split("\n").filter(Boolean);
 const projekt: Projekt = {
   dateien: [
     ...new Set(zeilen(git("ls-files", "--cached", "--others", "--exclude-standard"))),
-  ].filter((pfad) => existsSync(join(ordner, pfad))),
+  ].filter((pfad) => statSync(join(ordner, pfad), { throwIfNoEntry: false })?.isFile()),
   lesen: (pfad) => readFileSync(join(ordner, pfad), "utf8"),
   standard: standard.punkte as Projekt["standard"],
 };
