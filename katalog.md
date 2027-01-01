@@ -48,6 +48,8 @@ Erst prüfen, ob eine davon die Aufgabe schon löst. AGPL-3.0, eigenständig bet
 |---|---|---|
 | [firsttris/workflows](https://github.com/firsttris/workflows) | Checks, Renovate-Preset, Release-Workflows | ohne Lizenz: aufrufen, nicht kopieren |
 | [Speicherstadt/werkbank](https://github.com/Speicherstadt/werkbank) | Regeln, Vorlagen und Skills für die Mitarbeit | ohne Lizenz und ohne Tags: nichts kopieren |
+| [paket-pruefen](skills/paket-pruefen/SKILL.md) | Gegenprüfung eines Pakets, auch Nachprüfung und Sicherheit | eigener Skill, Vorbild Werkbank |
+| [fehler-eingrenzen](skills/fehler-eingrenzen/SKILL.md) | Ursache eines Fehlers finden und mit Test belegen | eigener Skill, Vorbild Werkbank |
 | [firsttris/design](https://github.com/firsttris/design) | Farben und Schriften | AGPL-3.0-only; Vorbild ist Soll, deshalb nicht genutzt |
 
 `docker-release.yml` von firsttris verlangt Docker Hub und testet das fertige Image nicht. Für ghcr.io ist der Ablauf aus
