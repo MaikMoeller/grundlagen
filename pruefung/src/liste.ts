@@ -18,7 +18,7 @@ export const ohneKommentare = (text: string): string =>
 /** Auskommentiertes und Codeblöcke zählen nicht */
 export const sichtbar = (text: string): string =>
   ohneKommentare(text).replace(
-    /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm,
+    /^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gm,
     "",
   );
 
@@ -52,7 +52,7 @@ const feld = <T extends string>(
       };
 };
 
-const TRENNER = /^\s*\|(\s*:?-+:?\s*\|)+\s*$/;
+const TRENNER = /^\s*\|(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?\s*$/;
 
 /** Zeilennummern der Tabelle, die mit der Kopfzeile beginnt */
 const tabelle = (zeilen: readonly string[], kopf: number): readonly number[] => {
@@ -90,8 +90,17 @@ export const listeLesen = (roh: string): Liste => {
   const erfasst = new Set(
     [...koepfe, ...fremde].flatMap((kopf) => [kopf, kopf + 1, ...tabelle(zeilen, kopf)]),
   );
+  // Auch direkt unter einer fremden Tabelle bleibt eine ganze Vorgabenzeile eine Vorgabe
+  const istVorgabe = (zeile: string): boolean => {
+    const teile = zellen(zeile);
+    return teile.length === SPALTEN.length && /^[A-Z]-\d+$/.test(teile[0] ?? "");
+  };
   const daneben = zeilen
-    .filter((zeile, nr) => !erfasst.has(nr) && /^\s*\||\b[A-Z]-\d+\s*\|/.test(zeile))
+    .filter((zeile, nr) =>
+      erfasst.has(nr)
+        ? !nummern.includes(nr) && istVorgabe(zeile)
+        : /^\s*\||\b[A-Z]-\d+\s*\|/.test(zeile),
+    )
     .map((zeile) => `${LISTE}: steht außerhalb der Tabelle: ${zeile.trim()}`);
   const leer =
     gelesen.length === 0 ? [`${LISTE}: keine Tabelle mit den Spalten ${SPALTEN.join(" | ")}`] : [];

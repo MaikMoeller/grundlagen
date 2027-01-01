@@ -11,7 +11,7 @@ const OBERFLAECHE = /^(apps\/web\/src|packages\/ui)\/.*\.(tsx|css)$/;
 
 const abschnitt = (text: string, name: string): string => {
   const teil = ohneKommentare(text)
-    .split(/^(?=## )/m)
+    .split(/^(?= {0,3}## )/m)
     .find((kandidat) => kandidat.split("\n")[0]?.trim() === `## ${name}`);
   return (teil ?? "").split("\n").slice(1).join("\n").trim();
 };
@@ -21,13 +21,15 @@ const nennt = (text: string, name: string): boolean =>
   text.split(/[\s,;:()|`*[\]]+/).includes(name);
 
 const bilderVollstaendig = (roh: string): boolean => {
-  const text = sichtbar(roh).replace(/`[^`\n]*`/g, "");
+  const text = sichtbar(roh)
+    .replace(/^(?: {4}|\t).*$/gm, "") // eingerückt zeigt GitHub Code statt Bilder
+    .replace(/`[^`\n]*`/g, "");
   const ziele = [
     ...text.matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)|<img\s[^>]*?\bsrc=["']([^"']+)["']/g),
-  ].map((fund) => fund[1] ?? fund[2]);
+  ].map((fund) => (fund[1] ?? fund[2] ?? "").replace(/^<|>$/g, ""));
   return (
     /^Keine sichtbare Änderung: \S/m.test(text) ||
-    (new Set(ziele).size >= 2 && /\b390\b/.test(text) && /\b1280\b/.test(text))
+    (new Set(ziele).size >= 2 && /\b390(px)?\b/.test(text) && /\b1280(px)?\b/.test(text))
   );
 };
 

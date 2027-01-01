@@ -41,7 +41,6 @@ const gitPakete = (text: string): string[] =>
     .filter((fund) => !COMMIT.test(fund[1] ?? ""))
     .map((fund) => `${fund[0]} ist nicht auf einen vollen Commit festgelegt`);
 
-/** Bei Renovate genügt ein voller Versions-Tag, nur ihn kann Renovate selbst erneuern */
 /** Alle Schreibweisen für Git in einer package.json; Archive mit fester Adresse gehören nicht dazu */
 const GIT = [
   /^(git[+:@]|ssh:|github:|gitlab:|bitbucket:|gist:)/,
@@ -50,26 +49,38 @@ const GIT = [
   /^https?:\/\/(www\.)?(github|gitlab|codeberg)\.(com|org)\/[^/#]+\/[^/#]+\/?(#|$)/,
 ];
 
-const quellen = (inhalt: Record<string, unknown>): string[] =>
-  [
+const texte = (knoten: unknown): string[] =>
+  typeof knoten === "string"
+    ? [knoten]
+    : typeof knoten === "object" && knoten !== null
+      ? Object.values(knoten).flatMap(texte)
+      : [];
+
+/** Kataloge stehen bei Bun oben in der Datei oder unter workspaces */
+const quellen = (inhalt: Record<string, unknown>): string[] => {
+  const { catalog, catalogs } = (inhalt.workspaces ?? {}) as Record<string, unknown>;
+  const felder = [
     "dependencies",
     "devDependencies",
     "optionalDependencies",
     "peerDependencies",
     "overrides",
     "resolutions",
-  ]
-    .flatMap((art) => Object.values((inhalt[art] ?? {}) as Record<string, unknown>))
-    .filter((quelle) => typeof quelle === "string")
+    "catalog",
+    "catalogs",
+  ].map((art) => inhalt[art]);
+  return texte([...felder, catalog, catalogs])
     .filter((quelle) => GIT.some((form) => form.test(quelle)))
     .filter((quelle) => !COMMIT.test(quelle.split("#")[1] ?? ""))
     .map((quelle) => `${quelle} ist nicht auf einen vollen Commit festgelegt`);
+};
 
 const paketdatei = (text: string): string[] => {
   const inhalt = JSON.parse(text) as Record<string, unknown>;
   return [...quellen(inhalt), ...presets(inhalt.renovate)];
 };
 
+/** Bei Renovate genügt ein voller Versions-Tag, nur ihn kann Renovate selbst erneuern */
 const presetFehler = (preset: string): string[] => {
   const ref = preset.split("#")[1] ?? "";
   // Ohne Herkunft sind es die eingebauten Presets von Renovate

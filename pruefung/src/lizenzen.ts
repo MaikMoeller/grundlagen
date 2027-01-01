@@ -84,7 +84,7 @@ type Sperre = {
   workspaces?: Readonly<Record<string, Abhaengige>>;
   packages?: Readonly<Record<string, readonly unknown[]>>;
 };
-type Eintrag = { schluessel: string; name: string; version: string; info: Abhaengige };
+type Eintrag = { name: string; version: string; info: Abhaengige };
 
 /** Optionale Pakete fehlen hier, sie dürfen uninstalliert bleiben */
 const pflichtnamen = (teil: Abhaengige): readonly string[] => [
@@ -101,35 +101,56 @@ const passt = (regel: unknown, hier: string): boolean => {
     : werte.includes(hier);
 };
 
+/** Wie Node: erst der eigene Unterordner, dann Ebene für Ebene nach oben */
+const aufloesen = (
+  eintraege: ReadonlyMap<string, Eintrag>,
+  von: string,
+  name: string,
+): string | undefined => {
+  const teile = von.match(/(?:@[^/]+\/)?[^/]+/g) ?? [];
+  return Array.from({ length: teile.length + 1 }, (_, weg) =>
+    [...teile.slice(0, teile.length - weg), name].join("/"),
+  ).find((pfad) => eintraege.has(pfad));
+};
+
 /** Pakete aus bun.lock, die auf diesem System installiert sein müssen */
 const gesperrt = (projekt: Projekt): readonly Eintrag[] => {
   if (!projekt.dateien.includes("bun.lock")) return [];
   const sperre = Bun.JSONC.parse(projekt.lesen("bun.lock")) as Sperre;
-  const eintraege = Object.entries(sperre.packages ?? {}).map(([pfad, eintrag]): Eintrag => {
-    const kennung = String(eintrag[0]);
-    const trenner = kennung.indexOf("@", 1);
-    const info = eintrag.find((teil) => typeof teil === "object" && teil !== null);
-    return {
-      schluessel: /(@[^/]+\/)?[^/]+$/.exec(pfad)?.[0] ?? pfad,
-      name: kennung.slice(0, trenner),
-      version: kennung.slice(trenner + 1),
-      info: (info ?? {}) as Abhaengige,
-    };
-  });
-  const noetig = new Set(Object.values(sperre.workspaces ?? {}).flatMap(pflichtnamen));
-  // Ein Set liefert beim Durchlaufen auch, was währenddessen dazukommt
-  for (const name of noetig) {
-    for (const eintrag of eintraege.filter(({ schluessel }) => schluessel === name)) {
-      for (const weiter of pflichtnamen(eintrag.info)) noetig.add(weiter);
-    }
-  }
-  return eintraege.filter(
-    ({ schluessel, version, info }) =>
-      noetig.has(schluessel) &&
-      !version.startsWith("workspace:") &&
-      passt(info.os, process.platform) &&
-      passt(info.cpu, process.arch),
+  const eintraege = new Map(
+    Object.entries(sperre.packages ?? {}).map(([pfad, eintrag]): [string, Eintrag] => {
+      const kennung = String(eintrag[0]);
+      const trenner = kennung.indexOf("@", 1);
+      const info = eintrag.find((teil) => typeof teil === "object" && teil !== null);
+      return [
+        pfad,
+        {
+          name: kennung.slice(0, trenner),
+          version: kennung.slice(trenner + 1),
+          info: (info ?? {}) as Abhaengige,
+        },
+      ];
+    }),
   );
+  const ziele = (von: string, teil: Abhaengige): readonly string[] =>
+    pflichtnamen(teil)
+      .flatMap((name) => aufloesen(eintraege, von, name) ?? [])
+      .filter((pfad) => {
+        const info = eintraege.get(pfad)?.info;
+        return passt(info?.os, process.platform) && passt(info?.cpu, process.arch);
+      });
+  const noetig = new Set(
+    Object.entries(sperre.workspaces ?? {}).flatMap(([ordner, teil]) =>
+      ziele(ordner ? String(teil.name ?? "") : "", teil),
+    ),
+  );
+  // Ein Set liefert beim Durchlaufen auch, was währenddessen dazukommt
+  for (const pfad of noetig) {
+    for (const weiter of ziele(pfad, eintraege.get(pfad)?.info ?? {})) noetig.add(weiter);
+  }
+  return [...noetig]
+    .flatMap((pfad) => eintraege.get(pfad) ?? [])
+    .filter(({ version }) => !version.startsWith("workspace:"));
 };
 
 const fehlend = (projekt: Projekt, pakete: readonly Paket[]): readonly string[] => {

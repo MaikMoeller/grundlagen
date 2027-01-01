@@ -396,3 +396,75 @@ describe("Pull Request", () => {
     expect(pullRequestPruefen({ ...pr, geaendert: ["apps/web/src/a.test.tsx"] })).toEqual([]);
   });
 });
+
+describe("Befunde der dritten Gegenprüfung", () => {
+  const SHA = "a".repeat(40);
+  test("ein Codeblock endet erst mit einer reinen Schlusszeile", () => {
+    const text = "## Vorgaben\n~~~md\n~~~ts\n- T-01: x\n~~~~\n- T-02: x";
+    expect(auftragsIds(text)).toEqual(["T-02"]);
+  });
+  test("eingerückte und unterstrichene Überschriften beenden die Vorgaben", () => {
+    expect(auftragsIds("## Vorgaben\n- T-01: x\n  ## Nicht hier\n- T-02: x")).toEqual(["T-01"]);
+    expect(auftragsIds("## Vorgaben\n- T-01: x\n\nNicht hier\n---\n- T-02: x")).toEqual(["T-01"]);
+    expect(auftragsIds("## Vorgaben\n- T-01: x\n---\n")).toEqual(["T-01"]);
+  });
+  test("Vorgabe direkt unter einer fremden Tabelle ist rot", () => {
+    const fremd = ["", "| Datum | Änderung |", "|---|---", "| 2027-01-01 | neu |"];
+    expect(mitListe([A, T, B, ...fremd])).toEqual([]);
+    const verirrt = "| V-09 | Export | Vorgabe | offen | | | |";
+    eineMeldung(mitListe([A, T, B, ...fremd, verirrt]), "V-09");
+  });
+  test("Git-Quellen in Katalogen", () => {
+    const mit = (ref: string) => {
+      const x = `git+https://x.org/a/b.git${ref}`;
+      return [
+        { workspaces: { packages: ["apps/*", "apps/web"], catalog: { x } } },
+        { workspaces: { catalogs: { test: { x } } } },
+        { catalog: { x } },
+        { overrides: { y: { x } } },
+      ].map((inhalt) => versionenPruefen(projekt({ "package.json": JSON.stringify(inhalt) })));
+    };
+    for (const fehler of mit("#main")) expect(fehler).toHaveLength(1);
+    for (const fehler of mit(`#${SHA}`)) expect(fehler).toEqual([]);
+    const ordner = JSON.stringify({ workspaces: ["apps/web"] });
+    expect(versionenPruefen(projekt({ "package.json": ordner }))).toEqual([]);
+  });
+  test("gleichnamige Version nur im optionalen Teil und Anhang eines fremden Systempakets", () => {
+    const mit = (packages: object, pakete: readonly Paket[]) =>
+      lizenzenPruefen(
+        projekt({
+          "docs/uebernahme.md": liste([A, T, B], "geschlossen"),
+          "bun.lock": JSON.stringify({
+            workspaces: { "": { dependencies: { p: "4" }, optionalDependencies: { o: "1" } } },
+            packages,
+          }),
+        }),
+        pakete,
+      );
+    const p: Paket = { name: "p", version: "4", lizenz: "MIT" };
+    const optional = {
+      o: ["o@1", "", { dependencies: { p: "2" } }, "h"],
+      p: ["p@4", "", {}, "h"],
+      "o/p": ["p@2", "", {}, "h"],
+    };
+    expect(mit(optional, [p])).toEqual([]);
+    eineMeldung(mit(optional, []), "p@4");
+    const fremd = {
+      p: ["p@4", "", { os: "aix", dependencies: { q: "1" } }, "h"],
+      q: ["q@1", "", {}, "h"],
+    };
+    expect(mit(fremd, [])).toEqual([]);
+  });
+  test("Bilder im eingerückten Code und gleiche Ziele zählen nicht, 390px schon", () => {
+    const mit = (bilder: string) =>
+      pullRequestPruefen({
+        text: `## Geprüft\n\nja\n\n## Screenshots\n\nText\n\n${bilder}`,
+        vonBot: false,
+        geaendert: ["apps/web/src/a.tsx"],
+        neuePakete: [],
+      });
+    expect(mit("    ![390](a.png)\n    ![1280](b.png)")).toHaveLength(1);
+    expect(mit("![390](a.png) ![1280](<a.png>)")).toHaveLength(1);
+    expect(mit("![390px](a.png) ![1280px](b.png)")).toEqual([]);
+  });
+});
