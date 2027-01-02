@@ -302,6 +302,8 @@ describe("Lizenzweg geschlossen", () => {
     ["(MIT OR Apache-2.0) AND ISC", true],
     ["MIT OR GPL-2.0 AND ISC", true],
     ["GPL-2.0 OR MIT AND ISC", true],
+    ["MIT OR ISC AND GPL-2.0", true],
+    ["GPL-2.0 AND MIT OR ISC", true],
     ["(MIT OR (GPL-2.0 AND Apache-2.0)) AND ISC", true],
     ["Apache-2.0 WITH LLVM-exception", true],
     ["Apache-2.0 WITH LLVM-exception AND ISC", true],
