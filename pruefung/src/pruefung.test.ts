@@ -295,13 +295,49 @@ describe("Lizenzweg geschlossen", () => {
       }),
       pakete,
     );
-  test("Ausdrücke", () => {
-    expect(["MIT", "(MIT OR GPL-3.0)", "MIT AND ISC"].map(lizenzFrei)).toEqual([true, true, true]);
-    expect(
-      ["AGPL-3.0-only", "MIT AND GPL-2.0", "GPL-2.0 AND (MIT OR ISC)", "unbekannt", ""].map(
-        lizenzFrei,
-      ),
-    ).toEqual([false, false, false, false, false]);
+  test.each([
+    ["MIT", true],
+    ["(MIT OR GPL-3.0)", true],
+    ["MIT AND ISC", true],
+    ["(MIT OR Apache-2.0) AND ISC", true],
+    ["MIT OR GPL-2.0 AND ISC", true],
+    ["GPL-2.0 OR MIT AND ISC", true],
+    ["(MIT OR (GPL-2.0 AND Apache-2.0)) AND ISC", true],
+    ["Apache-2.0 WITH LLVM-exception", true],
+    ["Apache-2.0 WITH LLVM-exception AND ISC", true],
+    ["Eigene-1.0 OR MIT", true],
+    ["AGPL-3.0-only", false],
+    ["MIT AND GPL-2.0", false],
+    ["GPL-2.0 AND (MIT OR ISC)", false],
+    ["MIT WITH LLVM-exception", false],
+    ["Apache-2.0 WITH Classpath-exception-2.0", false],
+    ["unbekannt", false],
+    ["mit", false],
+    ["", false],
+  ])("Ausdruck %s ist %s", (ausdruck, frei) => {
+    expect(lizenzFrei(ausdruck)).toBe(frei);
+  });
+  test.each([
+    "MIT ISC",
+    "MIT AND",
+    "(MIT",
+    "MIT)",
+    "MIT OR",
+    "AND MIT",
+    "MIT AND OR ISC",
+    "MIT () ISC",
+    "()",
+    "MIT WITH",
+    "GPL-2.0 WITH AND OR MIT",
+    "GPL-2.0 WITH OR OR MIT",
+    "MIT OR MIT WITH AND",
+    "MIT WITH LLVM-exception ISC",
+    "(MIT) WITH LLVM-exception",
+    "MIT OR MIT???",
+    "MIT OR (ISC",
+  ])("fehlerhafter Ausdruck %s ist nicht frei", (ausdruck) => {
+    expect(() => lizenzFrei(ausdruck)).not.toThrow();
+    expect(lizenzFrei(ausdruck)).toBe(false);
   });
   test("offen prüft keine Lizenzen", () => {
     expect(fehler([paket("AGPL-3.0-only")], "offen")).toEqual([]);
@@ -353,6 +389,36 @@ describe("Lizenzweg geschlossen", () => {
       );
     expect(mit("AGPL-3.0-only")).toHaveLength(1);
     expect(mit("UNLICENSED")).toEqual([]);
+  });
+  test("jeder Eintrag einer alten Lizenzliste gilt für sich", () => {
+    const mit = (lizenzen: readonly object[]) =>
+      lizenzenPruefen(
+        projekt({
+          "docs/uebernahme.md": liste([A, T, B], "geschlossen"),
+          "packages/a/package.json": JSON.stringify({ licenses: lizenzen }),
+        }),
+        [],
+      );
+    expect(mit([{ type: "GPL-3.0" }, { type: "ISC OR MIT" }])).toHaveLength(1);
+    expect(mit([{ type: "Apache-2.0" }, { type: "ISC OR MIT" }])).toEqual([]);
+    expect(mit([{ type: "UNLICENSED" }])).toEqual([]);
+  });
+  test("ein kaputter Eintrag macht die ganze Lizenzliste unfrei", () => {
+    const mit = (...lizenzen: readonly string[]) =>
+      lizenzenPruefen(
+        projekt({
+          "docs/uebernahme.md": liste([A, T, B], "geschlossen"),
+          "packages/a/package.json": JSON.stringify({
+            licenses: lizenzen.map((type) => ({ type })),
+          }),
+        }),
+        [],
+      );
+    expect(mit("MIT) OR (MIT", "GPL-3.0")).toHaveLength(1);
+    expect(mit("GPL-3.0", "MIT) OR (MIT")).toHaveLength(1);
+    expect(mit("MIT) OR (MIT", "GPL-3.0", "MIT) OR (MIT")).toHaveLength(1);
+    expect(mit("(MIT", "GPL-3.0) OR MIT")).toHaveLength(1);
+    expect(mit("MIT", "ISC AND")).toHaveLength(1);
   });
   test("Bausteine sind auch ohne Lizenzangabe rot", () => {
     const mitBaustein = projekt({

@@ -26,21 +26,80 @@ const FREI = new Set([
   "Zlib",
 ]);
 
-/** Gemischte Ausdrücke aus AND und OR gelten als unklar und brauchen eine Ausnahme */
-export const lizenzFrei = (ausdruck: string): boolean => {
-  const teile = ausdruck.replace(/[()]/g, " ").trim().split(/\s+/);
-  const namen = teile.filter((teil) => teil !== "AND" && teil !== "OR");
-  const und = teile.includes("AND");
-  const oder = teile.includes("OR");
-  if (und && oder) return false;
-  return oder ? namen.some((name) => FREI.has(name)) : namen.every((name) => FREI.has(name));
+const lizenznameGueltig = (name: string): boolean =>
+  !["AND", "OR", "WITH"].includes(name) &&
+  /^(?:[A-Za-z0-9.-]+\+?|DocumentRef-[A-Za-z0-9.-]+:LicenseRef-[A-Za-z0-9.-]+)$/.test(name);
+
+/** SPDX-Ausdruck mit Klammern, Vorrang von WITH und AND; undefined heißt ungültig */
+const auswerten = (ausdruck: string): boolean | undefined => {
+  try {
+    const teile = ausdruck.replace(/[()]/g, " $& ").trim().split(/\s+/);
+    let stelle = 0;
+
+    const nameOderKlammer = (): boolean | undefined => {
+      const name = teile[stelle];
+      if (name === "(") {
+        stelle += 1;
+        const wert = oder();
+        if (wert === undefined || teile[stelle] !== ")") return undefined;
+        stelle += 1;
+        return wert;
+      }
+      if (name === undefined || !lizenznameGueltig(name)) return undefined;
+      stelle += 1;
+      if (teile[stelle] !== "WITH") return FREI.has(name);
+
+      stelle += 1;
+      const ausnahme = teile[stelle];
+      if (
+        ausnahme === undefined ||
+        ["AND", "OR", "WITH"].includes(ausnahme) ||
+        !/^[A-Za-z0-9.-]+$/.test(ausnahme)
+      )
+        return undefined;
+      stelle += 1;
+      return name === "Apache-2.0" && ausnahme === "LLVM-exception";
+    };
+
+    const und = (): boolean | undefined => {
+      let wert = nameOderKlammer();
+      while (wert !== undefined && teile[stelle] === "AND") {
+        stelle += 1;
+        const rechts = nameOderKlammer();
+        wert = rechts === undefined ? undefined : wert && rechts;
+      }
+      return wert;
+    };
+
+    const oder = (): boolean | undefined => {
+      let wert = und();
+      while (wert !== undefined && teile[stelle] === "OR") {
+        stelle += 1;
+        const rechts = und();
+        wert = rechts === undefined ? undefined : wert || rechts;
+      }
+      return wert;
+    };
+
+    const wert = oder();
+    return stelle === teile.length ? wert : undefined;
+  } catch {
+    return undefined;
+  }
 };
+
+export const lizenzFrei = (ausdruck: string): boolean => auswerten(ausdruck) === true;
 
 const lizenzAus = (inhalt: Record<string, unknown>): string => {
   const wert = inhalt.license ?? inhalt.licenses;
   if (typeof wert === "string") return wert;
   const liste = (Array.isArray(wert) ? wert : [wert]) as ({ type?: string } | undefined)[];
-  return liste.map((eintrag) => eintrag?.type ?? "unbekannt").join(" AND ");
+  const lizenzen = liste.map((eintrag) => eintrag?.type ?? "unbekannt");
+  if (lizenzen.length === 1) return lizenzen.join();
+  // Ein kaputter Eintrag könnte Klammern der anderen schließen; das Komma macht die Liste ungültig
+  return lizenzen.every((lizenz) => auswerten(lizenz) !== undefined)
+    ? lizenzen.map((lizenz) => `(${lizenz})`).join(" AND ")
+    : lizenzen.join(", ");
 };
 
 const paketLesen = (ordner: string): Paket[] => {
